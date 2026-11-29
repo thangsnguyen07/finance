@@ -176,20 +176,32 @@ Gói Free của Render sẽ tự động chuyển sang chế độ "ngủ" (spin
 
 ---
 
-## 6. Thiết Lập Vercel Cho Frontend (Next.js Standalone)
+## 6. Thiết Lập Vercel & GitHub Actions CI/CD (External Pipeline)
 
-Next.js đã được cấu hình chế độ `output: 'standalone'` trong `frontend/next.config.ts`.
+Dự án áp dụng mô hình **Gitflow (`feature/*` ➔ `develop` ➔ `main`)** kết hợp **Vercel External CI/CD Pipeline** (`.github/workflows/ci.yml` và `.github/workflows/deploy-frontend.yml`):
 
-1. Đăng ký tài khoản tại [vercel.com](https://vercel.com) bằng GitHub.
-2. Tạo project mới liên kết với repository `finance`:
-   - **Root Directory**: Chọn `frontend`.
-   - **Build Command**: `pnpm build`
-   - **Output Directory**: Mặc định Next.js
-3. Khai báo biến môi trường trên Vercel Dashboard:
+- **Nhánh `develop`**: Nơi tích hợp mọi feature. Khi tạo PR hoặc merge vào `develop`, GitHub Actions chỉ chạy **CI** (`format:check`, `lint`, `test`, `build`), **không deploy Production**.
+- **Nhánh `main`**: Nhánh Production. Chỉ khi merge từ `develop` sang `main`, GitHub Actions mới chạy **CD** build sẵn (`vercel build --prod`) và đẩy artifact lên Vercel (`vercel deploy --prebuilt --prod`).
+
+### 6.1. Cấu hình Project trên Vercel
+
+1. Đăng ký/đăng nhập [vercel.com](https://vercel.com) bằng GitHub và Import repo `finance` (**Root Directory**: `frontend`).
+2. Khai báo biến môi trường trên **Vercel Dashboard ➔ Project Settings ➔ Environment Variables**:
    - `BACKEND_API_URL`: Điền URL Backend từ Render (`https://finance-api-xxxx.onrender.com`).
-   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`: Key từ Clerk dashboard.
-4. Bấm **Deploy**. Vercel sẽ phân phối frontend lên Edge CDN toàn cầu (bao gồm POP tại Singapore).
-5. **Cập nhật ngược lại Render**: Copy domain của Vercel (ví dụ `https://finance-web.vercel.app`) và điền vào biến `FRONTEND_URL` trên Render dashboard.
+   - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`: Key từ Clerk dashboard (nếu có).
+3. **Tắt Git Auto-Deploy trên Vercel (Tránh build trùng 2 lần)**:
+   - Vào **Vercel Project Settings ➔ Git ➔ Ignored Build Step** (hoặc **Disconnect** Git Integration).
+   - Chọn **Custom** và nhập lệnh `exit 0` (hoặc `git status` bỏ qua auto-build) để **duy nhất GitHub Actions** kiểm soát việc deploy Production.
+
+### 6.2. Khai báo 3 Secrets trên GitHub Repository
+
+Vào **GitHub Repo ➔ Settings ➔ Secrets and variables ➔ Actions ➔ New repository secret** và thêm:
+
+| Secret Name         | Cách lấy                                                                                                                          |
+| :------------------ | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `VERCEL_TOKEN`      | Vercel **Account Settings ➔ Tokens ➔ Create Token** (Scope: Full Account / Project).                                              |
+| `VERCEL_ORG_ID`     | Vercel **Team/Account Settings ➔ General ➔ Team ID** (hoặc chạy `npx vercel link` tại local để xem trong `.vercel/project.json`). |
+| `VERCEL_PROJECT_ID` | Vercel **Project Settings ➔ General ➔ Project ID**.                                                                               |
 
 ---
 
